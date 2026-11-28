@@ -24,6 +24,16 @@ class AgentState(TypedDict):
     citations: List[str]
 
 
+def extract_text(content) -> str:
+    # handle both plain string and list-of-blocks responses from gemini models
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = [b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"]
+        return "\n".join(parts).strip()
+    return str(content)
+
+
 def get_llm(structured_schema=None):
     if not GEMINI_API_KEY or "your_google" in GEMINI_API_KEY:
         raise ValueError("Please add your GEMINI_API_KEY in .env first")
@@ -39,7 +49,6 @@ def get_llm(structured_schema=None):
     backup = ChatGoogleGenerativeAI(
         model=FALLBACK_MODEL,
         google_api_key=GEMINI_API_KEY,
-        temperature=0.1,
         max_retries=1,
         timeout=20,
     )
@@ -110,7 +119,7 @@ Retrieved Runbooks:
 """
     reply = llm.invoke(prompt)
     return {
-        "final_answer": reply.content,
+        "final_answer": extract_text(reply.content),
         "citations": used_files,
     }
 
@@ -132,7 +141,6 @@ agent_app = build_graph()
 
 
 if __name__ == "__main__":
-    print("Running agent test...", flush=True)
     out = agent_app.invoke({"user_query": "auth-service keeps restarting with exit code 137"})
     print("Severity:", out["severity"])
     print("Live DB:", out["live_status"])
