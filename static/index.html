@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisOps - Incident Triage Co-Pilot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-4xl mx-auto px-4 py-10">
+    <header class="mb-8 border-b border-slate-800 pb-5 flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">AegisOps</h1>
+        <p class="text-sm text-slate-400">Agentic SRE Triage &amp; Hybrid Runbook RAG (LangGraph + pgvector)</p>
+      </div>
+      <span class="text-xs px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+        FastAPI + Gemini
+      </span>
+    </header>
+
+    <section class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Live Service Telemetry (Postgres)</div>
+      <div id="services-bar" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+      <label class="block text-sm font-medium text-slate-300 mb-2">Describe the incident or paste an error log:</label>
+      <textarea id="query-input" rows="3"
+        class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
+        placeholder="e.g. auth-service pod keeps restarting with exit code 137"></textarea>
+
+      <div class="flex flex-wrap gap-2 mt-3 mb-4">
+        <button type="button" onclick="fillSample('auth-service pod keeps restarting with exit code 137')"
+          class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded">
+          Sample 1: K8s OOMKilled
+        </button>
+        <button type="button" onclick="fillSample('orders-api throwing FATAL: too many connections on postgres')"
+          class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded">
+          Sample 2: RDS Connections
+        </button>
+        <button type="button" onclick="fillSample('how do I fix a broken coffee machine in the office?')"
+          class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded">
+          Sample 3: Out-of-Scope Guardrail
+        </button>
+      </div>
+
+      <button type="button" id="submit-btn" onclick="runTriage()"
+        class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-lg transition">
+        Run Agent Triage
+      </button>
+    </section>
+
+    <section id="result-box" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+      <div class="flex flex-wrap items-center gap-3 border-b border-slate-800 pb-3">
+        <span id="badge-severity" class="text-xs font-bold px-2.5 py-1 rounded bg-rose-500/20 text-rose-300"></span>
+        <span id="badge-service" class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300"></span>
+        <span id="badge-latency" class="text-xs text-slate-400 ml-auto"></span>
+      </div>
+
+      <div id="live-db-box" class="text-xs bg-slate-950 border border-slate-800 rounded-lg p-3 text-slate-300"></div>
+
+      <div>
+        <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Recommended Action</div>
+        <div id="answer-text" class="text-sm text-slate-100 whitespace-pre-wrap leading-relaxed"></div>
+      </div>
+
+      <div id="citations-box" class="pt-2 border-t border-slate-800 text-xs text-slate-400"></div>
+    </section>
+  </div>
+
+  <script>
+    async function loadServices() {
+      const res = await fetch('/api/services');
+      const items = await res.json();
+      const bar = document.getElementById('services-bar');
+      bar.innerHTML = items.map(s => `
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-semibold text-slate-200">${s.service_name}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded ${s.status === 'healthy' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+              ${s.status}
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1 truncate">${s.last_error}</div>
+        </div>
+      `).join('');
+    }
+
+    function fillSample(text) {
+      document.getElementById('query-input').value = text;
+    }
+
+    async function runTriage() {
+      const query = document.getElementById('query-input').value.trim();
+      if (!query) return;
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Running LangGraph Agent...';
+
+      try {
+        const res = await fetch('/api/triage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Request failed');
+
+        document.getElementById('result-box').classList.remove('hidden');
+        document.getElementById('badge-severity').textContent = `Severity: ${data.severity}`;
+        document.getElementById('badge-service').textContent = `Service: ${data.service_name || 'unspecified'}`;
+        document.getElementById('badge-latency').textContent = `${data.latency_ms} ms`;
+        document.getElementById('live-db-box').textContent =
+          `DB Health Check -> ${JSON.stringify(data.live_status)}`;
+        document.getElementById('answer-text').textContent = data.answer;
+        document.getElementById('citations-box').textContent =
+          data.citations.length ? `Sources: ${data.citations.join(', ')}` : 'Sources: None (refusal guardrail triggered)';
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Agent Triage';
+      }
+    }
+
+    loadServices();
+  </script>
+</body>
+</html>
