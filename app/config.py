@@ -1,4 +1,4 @@
-﻿import os
+import os
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,5 +9,6 @@ DATABASE_URL = os.getenv(
     "postgresql+psycopg://aegis:aegispass@localhost:5432/aegisops",
 )
 EMBEDDING_MODEL = "models/gemini-embedding-001"
-CHAT_MODEL = "gemini-2.5-flash"
+CHAT_MODEL = "gemini-3.8-flash"
+FALLBACK_MODEL = "gemini-3.5-flash-lite"
 EMBEDDING_DIM = 768
