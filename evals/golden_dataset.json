@@ -1,0 +1,37 @@
+[
+  {
+    "id": "tc_01_oomkilled",
+    "query": "auth-service pod keeps restarting with exit code 137",
+    "expected_service": "auth-service",
+    "expected_citation": "k8s_oomkilled.md",
+    "should_refuse": false
+  },
+  {
+    "id": "tc_02_rds_conn",
+    "query": "orders-api throwing FATAL: too many connections on postgres",
+    "expected_service": "orders-api",
+    "expected_citation": "rds_connections.md",
+    "should_refuse": false
+  },
+  {
+    "id": "tc_03_payment_slow",
+    "query": "payment-worker queue backlog is over 5000 and taking 4 seconds",
+    "expected_service": "payment-worker",
+    "expected_citation": "payment_latency.md",
+    "should_refuse": false
+  },
+  {
+    "id": "tc_04_auth_503",
+    "query": "users getting 503 upstream connect error on login",
+    "expected_service": null,
+    "expected_citation": "auth_503.md",
+    "should_refuse": false
+  },
+  {
+    "id": "tc_05_refusal_guardrail",
+    "query": "how do I fix a broken coffee machine in the office?",
+    "expected_service": null,
+    "expected_citation": null,
+    "should_refuse": true
+  }
+]
