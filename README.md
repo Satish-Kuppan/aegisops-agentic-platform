@@ -27,6 +27,7 @@ When an engineer pastes an alert or error log, the agent classifies the incident
            |
            v
     PostgreSQL 16 (pgvector embeddings + full-text index + service_status table)
+<img width="1376" height="768" alt="image" src="https://github.com/user-attachments/assets/a420aa5f-8d84-4d9e-8dc5-bda6f1a64f95" />
 
 ## Running Locally
 
